@@ -1,0 +1,1187 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QuickBill Pro — Free Instant Invoice Generator & Business Calculator</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+              900: '#312e81',
+            },
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* Base typography & smooth transitions */
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.4);
+      border-radius: 9999px;
+    }
+
+    /* ============================================================
+       PRINT STYLES: Hide all UI chrome, ads, editor, and calculators.
+       Output ONLY the crisp A4 invoice sheet.
+       ============================================================ */
+    @media print {
+      @page {
+        size: A4;
+        margin: 12mm;
+      }
+
+      body {
+        background: #ffffff !important;
+        color: #0f172a !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+
+      .no-print {
+        display: none !important;
+      }
+
+      #app-shell {
+        display: block !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        max-width: 100% !important;
+      }
+
+      #preview-column {
+        width: 100% !important;
+        max-width: 100% !important;
+        position: static !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+
+      #invoice-paper {
+        box-shadow: none !important;
+        border: none !important;
+        border-radius: 0 !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        width: 100% !important;
+        background: #ffffff !important;
+        color: #0f172a !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200 min-h-screen flex flex-col">
+
+  <!-- Toast Notification Banner (Replaces alert/confirm) -->
+  <div id="toast-container" class="no-print fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Top Navigation Header -->
+  <header class="no-print sticky top-0 z-40 bg-white/90 dark:bg-slate-900/90 backdrop-blur border-b border-slate-200 dark:border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <!-- Brand Logo -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-extrabold text-lg shadow-sm">
+          Q
+        </div>
+        <div>
+          <span class="font-bold text-lg tracking-tight text-slate-900 dark:text-white">QuickBill <span class="text-indigo-600 dark:text-indigo-400">Pro</span></span>
+          <span class="hidden sm:inline-block ml-2 text-xs font-medium px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">Free Forever</span>
+        </div>
+      </div>
+
+      <!-- Primary Mode Switcher (Invoice Builder vs Profit & Rate Calculator) -->
+      <nav class="flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700">
+        <button id="tab-btn-invoice" onclick="switchView('invoice')" class="px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-white dark:bg-slate-700 text-indigo-600 dark:text-white shadow-sm">
+          Invoice Generator
+        </button>
+        <button id="tab-btn-calc" onclick="switchView('calc')" class="px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">
+          Rate & Margin Calc
+        </button>
+      </nav>
+
+      <!-- Utility Controls: Theme Toggle & Print -->
+      <div class="flex items-center gap-2">
+        <button id="theme-toggle" onclick="toggleTheme()" title="Toggle Light/Dark Mode" class="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition">
+          <!-- Sun Icon -->
+          <svg id="icon-sun" class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="5"></circle>
+            <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path>
+          </svg>
+          <!-- Moon Icon -->
+          <svg id="icon-moon" class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+
+        <button onclick="window.print()" class="hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+            <rect x="6" y="14" width="12" height="8"></rect>
+          </svg>
+          Export PDF
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- TOP MONETIZATION SLOT: Leaderboard Ad / Sponsor Banner -->
+  <div class="no-print max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+    <div class="w-full rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-100/70 dark:bg-slate-900/60 px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
+      <div class="flex items-center gap-2.5">
+        <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300">Ad Space</span>
+        <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+          <strong>Monetization Slot #1 (728×90 Leaderboard):</strong> Ready for Google AdSense script or a local payment gateway / cloud accounting affiliate banner.
+        </p>
+      </div>
+      <a href="#affiliate-section" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline whitespace-nowrap">
+        View Partner Tools &rarr;
+      </a>
+    </div>
+  </div>
+
+  <!-- MAIN APPLICATION CONTAINER -->
+  <main id="app-shell" class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1">
+
+    <!-- ============================================================
+         VIEW 1: LIVE INVOICE GENERATOR (EDITOR + REAL-TIME PREVIEW)
+         ============================================================ -->
+    <div id="view-invoice" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- LEFT COLUMN: INVOICE EDITOR FORM (5 cols on lg) -->
+      <section class="no-print lg:col-span-5 space-y-5">
+
+        <!-- Quick Action Toolbar -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="saveDraft()" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 transition">
+              Save Draft
+            </button>
+            <button onclick="loadDraft()" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 transition">
+              Load Draft
+            </button>
+            <button onclick="loadSampleData()" class="px-3 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-xs font-semibold text-indigo-700 dark:text-indigo-300 transition">
+              Sample Data
+            </button>
+          </div>
+          <button onclick="resetInvoice()" class="px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition">
+            Reset
+          </button>
+        </div>
+
+        <!-- Currency, Invoice Number & Dates -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">1. Invoice Meta & Currency</h2>
+            <span id="draft-status" class="text-[11px] text-slate-400">Auto-preview active</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Currency</label>
+              <select id="in-currency" onchange="updateInvoice()" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <option value="BDT|৳">BDT (৳) — Bangladeshi Taka</option>
+                <option value="USD|$">USD ($) — US Dollar</option>
+                <option value="EUR|€">EUR (€) — Euro</option>
+                <option value="GBP|£">GBP (£) — British Pound</option>
+                <option value="INR|₹">INR (₹) — Indian Rupee</option>
+                <option value="JPY|¥">JPY (¥) — Japanese Yen</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Invoice Number</label>
+              <div class="flex gap-1.5">
+                <input id="in-number" type="text" oninput="updateInvoice()" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                <button type="button" onclick="regenerateInvoiceNumber()" title="Generate New Number" class="px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold">
+                  ↻
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Issue Date</label>
+              <input id="in-issue-date" type="date" oninput="updateInvoice()" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Due Date</label>
+              <input id="in-due-date" type="date" oninput="updateInvoice()" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Payment Status Badge</label>
+              <select id="in-status" onchange="updateInvoice()" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <option value="UNPAID">Unpaid / Due</option>
+                <option value="PAID">Paid in Full</option>
+                <option value="PARTIAL">Partially Paid</option>
+                <option value="DRAFT">Estimate / Quote</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Accent Color</label>
+              <div class="flex items-center gap-2 pt-1">
+                <button type="button" onclick="setAccent('#4f46e5')" class="w-7 h-7 rounded-full bg-indigo-600 ring-2 ring-offset-2 ring-indigo-600 dark:ring-offset-slate-900"></button>
+                <button type="button" onclick="setAccent('#059669')" class="w-7 h-7 rounded-full bg-emerald-600 hover:scale-105 transition"></button>
+                <button type="button" onclick="setAccent('#0284c7')" class="w-7 h-7 rounded-full bg-sky-600 hover:scale-105 transition"></button>
+                <button type="button" onclick="setAccent('#1e293b')" class="w-7 h-7 rounded-full bg-slate-800 hover:scale-105 transition"></button>
+                <button type="button" onclick="setAccent('#e11d48')" class="w-7 h-7 rounded-full bg-rose-600 hover:scale-105 transition"></button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sender & Client Information -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
+          <h2 class="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">2. Sender & Client Details</h2>
+
+          <!-- From (Sender) -->
+          <div class="space-y-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
+            <p class="text-xs font-semibold text-indigo-600 dark:text-indigo-400">From (Your Business / Freelance Name)</p>
+            <input id="from-name" type="text" placeholder="Business or Your Name" oninput="updateInvoice()" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <input id="from-email" type="email" placeholder="Email address" oninput="updateInvoice()" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <input id="from-phone" type="text" placeholder="Phone / WhatsApp" oninput="updateInvoice()" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <input id="from-address" type="text" placeholder="Street, City, Country / BIN or Tax ID" oninput="updateInvoice()" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <input id="from-logo" type="url" placeholder="Optional Logo Image URL (https://...)" oninput="updateInvoice()" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+
+          <!-- Bill To (Client) -->
+          <div class="space-y-2.5">
+            <p class="text-xs font-semibold text-indigo-600 dark:text-indigo-400">Bill To (Client / Customer)</p>
+            <input id="to-name" type="text" placeholder="Client Name or Company" oninput="updateInvoice()" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <input id="to-email" type="email" placeholder="Client Email" oninput="updateInvoice()" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <input id="to-phone" type="text" placeholder="Client Phone" oninput="updateInvoice()" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <input id="to-address" type="text" placeholder="Client Address" oninput="updateInvoice()" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+        </div>
+
+        <!-- Line Items Manager -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">3. Line Items & Services</h2>
+            <button type="button" onclick="addLineItem()" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">
+              + Add Item
+            </button>
+          </div>
+
+          <div id="line-items-editor" class="space-y-3">
+            <!-- Dynamic item cards injected via JS -->
+          </div>
+        </div>
+
+        <!-- Discounts, Global VAT/Tax, Shipping & Payment Instructions -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
+          <h2 class="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">4. Tax, Discounts & Payment Notes</h2>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Global VAT / Tax (%)</label>
+              <input id="global-tax" type="number" min="0" step="0.1" value="0" oninput="updateInvoice()" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Discount</label>
+              <div class="flex">
+                <input id="discount-val" type="number" min="0" step="0.01" value="0" oninput="updateInvoice()" class="w-full rounded-l-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                <select id="discount-type" onchange="updateInvoice()" class="rounded-r-xl border-y border-r border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-700 px-2 text-xs font-bold">
+                  <option value="percent">%</option>
+                  <option value="flat">Flat</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Shipping / Extra</label>
+              <input id="shipping-val" type="number" min="0" step="0.01" value="0" oninput="updateInvoice()" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Payment Instructions (bKash, Nagad, Bank, PayPal, Wise)</label>
+            <textarea id="payment-notes" rows="3" oninput="updateInvoice()" placeholder="e.g., bKash / Nagad Personal: 017XX-XXXXXX | Bank: City Bank A/C #123456789 | PayPal: pay@yourdomain.com" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT COLUMN: LIVE A4 INVOICE PREVIEW (7 cols on lg) -->
+      <section id="preview-column" class="lg:col-span-7 lg:sticky lg:top-20 space-y-4">
+
+        <!-- Mobile-friendly Print / Share Bar -->
+        <div class="no-print flex items-center justify-between bg-white dark:bg-slate-900 px-4 py-3 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span class="text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200">Live A4 Invoice Preview</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="copySummaryText()" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold transition">
+              Copy Summary
+            </button>
+            <button onclick="window.print()" class="px-4 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition">
+              Print / Save PDF
+            </button>
+          </div>
+        </div>
+
+        <!-- THE ACTUAL PRINTABLE A4 INVOICE PAPER (Always clean white sheet for professional print) -->
+        <div id="invoice-paper" class="bg-white text-slate-900 rounded-2xl border border-slate-200 shadow-lg p-6 sm:p-10 transition-all">
+
+          <!-- Top Accent Bar -->
+          <div id="inv-accent-bar" class="h-2 w-full rounded-full bg-indigo-600 mb-8"></div>
+
+          <!-- Header Row: Logo/Sender & INVOICE Title -->
+          <div class="flex flex-col sm:flex-row justify-between items-start gap-6 pb-8 border-b border-slate-200">
+            <div class="flex items-start gap-4">
+              <!-- Logo or Initials Badge -->
+              <div id="prev-logo-wrapper" class="w-14 h-14 rounded-2xl bg-indigo-600 text-white flex items-center justify-center font-extrabold text-xl shrink-0 overflow-hidden">
+                <span id="prev-initials">QB</span>
+                <img id="prev-logo-img" src="" alt="Business Logo" class="hidden w-full h-full object-cover" onerror="this.classList.add('hidden'); document.getElementById('prev-initials').classList.remove('hidden');" />
+              </div>
+              <div>
+                <h1 id="prev-from-name" class="text-xl font-bold text-slate-900">Your Business Name</h1>
+                <p id="prev-from-address" class="text-xs text-slate-500 mt-1">Dhaka, Bangladesh</p>
+                <p class="text-xs text-slate-500 mt-0.5">
+                  <span id="prev-from-email">hello@yourbusiness.com</span>
+                  <span id="prev-from-phone-sep" class="mx-1">•</span>
+                  <span id="prev-from-phone">+880 1700-000000</span>
+                </p>
+              </div>
+            </div>
+
+            <div class="sm:text-right">
+              <div class="inline-flex items-center gap-2">
+                <span class="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">INVOICE</span>
+              </div>
+              <p id="prev-number" class="text-sm font-semibold text-indigo-600 mt-1">#INV-2026-001</p>
+              <div class="mt-2">
+                <span id="prev-status-badge" class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-amber-100 text-amber-800">
+                  UNPAID
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Billing To & Dates Metadata -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 py-6 border-b border-slate-200">
+            <div>
+              <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Billed To</p>
+              <h3 id="prev-to-name" class="text-base font-bold text-slate-900">Client Name</h3>
+              <p id="prev-to-address" class="text-xs text-slate-600 mt-1">Client Address</p>
+              <p class="text-xs text-slate-600 mt-0.5">
+                <span id="prev-to-email">client@example.com</span>
+                <span id="prev-to-phone-sep" class="mx-1">•</span>
+                <span id="prev-to-phone"></span>
+              </p>
+            </div>
+
+            <div class="sm:text-right space-y-1.5">
+              <div>
+                <span class="text-xs text-slate-400 font-medium">Issue Date: </span>
+                <span id="prev-issue-date" class="text-xs font-bold text-slate-800">2026-12-17</span>
+              </div>
+              <div>
+                <span class="text-xs text-slate-400 font-medium">Due Date: </span>
+                <span id="prev-due-date" class="text-xs font-bold text-slate-800">2026-12-24</span>
+              </div>
+              <div>
+                <span class="text-xs text-slate-400 font-medium">Currency: </span>
+                <span id="prev-currency-code" class="text-xs font-bold text-slate-800">BDT (৳)</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Line Items Table -->
+          <div class="py-6 overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b-2 border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <th class="py-2.5 pr-3">Description</th>
+                  <th class="py-2.5 px-2 text-right">Qty</th>
+                  <th class="py-2.5 px-2 text-right">Unit Price</th>
+                  <th class="py-2.5 px-2 text-right">Tax</th>
+                  <th class="py-2.5 pl-2 text-right">Amount</th>
+                </tr>
+              </thead>
+              <tbody id="prev-items-body" class="divide-y divide-slate-100 text-sm">
+                <!-- Rendered dynamically -->
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Totals Breakdown -->
+          <div class="flex flex-col sm:flex-row justify-between items-start gap-6 pt-4 border-t border-slate-200">
+            <!-- Payment Instructions Box -->
+            <div class="w-full sm:w-1/2 bg-slate-50 rounded-xl p-4 border border-slate-100">
+              <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Payment Details & Terms</p>
+              <p id="prev-payment-notes" class="text-xs text-slate-600 whitespace-pre-line leading-relaxed">
+                Payment due within 7 days. Thank you for your business!
+              </p>
+            </div>
+
+            <!-- Financial Summary -->
+            <div class="w-full sm:w-5/12 space-y-2 text-sm">
+              <div class="flex justify-between text-slate-600">
+                <span>Subtotal</span>
+                <span id="prev-subtotal" class="font-semibold text-slate-900">৳0.00</span>
+              </div>
+              <div id="prev-discount-row" class="flex justify-between text-emerald-600 hidden">
+                <span>Discount</span>
+                <span id="prev-discount" class="font-semibold">-৳0.00</span>
+              </div>
+              <div class="flex justify-between text-slate-600">
+                <span>Tax / VAT</span>
+                <span id="prev-tax" class="font-semibold text-slate-900">৳0.00</span>
+              </div>
+              <div id="prev-shipping-row" class="flex justify-between text-slate-600 hidden">
+                <span>Shipping / Extra</span>
+                <span id="prev-shipping" class="font-semibold text-slate-900">৳0.00</span>
+              </div>
+              <div class="pt-3 border-t-2 border-slate-900 flex justify-between items-center">
+                <span class="text-base font-extrabold text-slate-900">Total Due</span>
+                <span id="prev-grand-total" class="text-xl font-extrabold text-indigo-600">৳0.00</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Footer Stamp -->
+          <div class="mt-10 pt-4 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
+            <span>Generated with QuickBill Pro</span>
+            <span>Authorized Digital Invoice</span>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ============================================================
+         VIEW 2: FREELANCE RATE & RETAIL PROFIT MARGIN CALCULATOR
+         ============================================================ -->
+    <div id="view-calc" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+        <!-- Calculator A: Freelance Hourly & Project Rate Calculator -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-5">
+          <div>
+            <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-indigo-100 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300">Freelancer Tool</span>
+            <h2 class="text-xl font-bold mt-2 text-slate-900 dark:text-white">Freelance Rate & Project Estimator</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Calculate what to charge clients so you cover expenses, taxes, and non-billable hours.</p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Target Monthly Net Income</label>
+              <input id="calc-target-income" type="number" value="60000" oninput="calculateFreelanceRate()" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 text-sm font-semibold" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Monthly Software/Internet Costs</label>
+              <input id="calc-expenses" type="number" value="5000" oninput="calculateFreelanceRate()" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 text-sm font-semibold" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Billable Hours / Week</label>
+              <input id="calc-hours-week" type="number" value="25" oninput="calculateFreelanceRate()" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 text-sm font-semibold" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Tax & Platform Fee Buffer (%)</label>
+              <input id="calc-buffer" type="number" value="15" oninput="calculateFreelanceRate()" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 text-sm font-semibold" />
+            </div>
+          </div>
+
+          <div class="rounded-xl bg-slate-50 dark:bg-slate-800/80 p-4 border border-slate-200 dark:border-slate-700 space-y-3">
+            <div class="flex justify-between items-center">
+              <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Minimum Hourly Rate:</span>
+              <span id="res-hourly-rate" class="text-xl font-extrabold text-indigo-600 dark:text-indigo-400">748 / hr</span>
+            </div>
+            <div class="flex justify-between items-center text-sm">
+              <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Suggested Day Rate (8 hrs):</span>
+              <span id="res-day-rate" class="font-bold text-slate-800 dark:text-slate-100">5,980 / day</span>
+            </div>
+            <div class="pt-3 border-t border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row items-center gap-2">
+              <input id="calc-project-hours" type="number" value="10" placeholder="Est. Project Hours" class="w-full sm:w-32 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-semibold" />
+              <button onclick="pushFreelanceRateToInvoice()" class="w-full sm:flex-1 py-2 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">
+                + Add Project Quote to Invoice
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Calculator B: E-Commerce / Retail Profit Margin & VAT Calculator -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-5">
+          <div>
+            <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">Shop & F-Commerce Tool</span>
+            <h2 class="text-xl font-bold mt-2 text-slate-900 dark:text-white">Product Profit Margin & Selling Price</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Find your exact selling price, net profit per unit, and markup percentage before billing.</p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Product Cost Price (COGS)</label>
+              <input id="margin-cost" type="number" value="1200" oninput="calculateRetailMargin()" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 text-sm font-semibold" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Packaging / Ad Cost per Unit</label>
+              <input id="margin-extra" type="number" value="150" oninput="calculateRetailMargin()" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 text-sm font-semibold" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Desired Profit Margin (%)</label>
+              <input id="margin-pct" type="number" value="30" oninput="calculateRetailMargin()" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 text-sm font-semibold" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Product Name (for Invoice)</label>
+              <input id="margin-item-name" type="text" value="Retail Product Bundle" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 text-sm" />
+            </div>
+          </div>
+
+          <div class="rounded-xl bg-slate-50 dark:bg-slate-800/80 p-4 border border-slate-200 dark:border-slate-700 space-y-3">
+            <div class="flex justify-between items-center">
+              <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Recommended Selling Price:</span>
+              <span id="res-sell-price" class="text-xl font-extrabold text-emerald-600 dark:text-emerald-400">1,928.57</span>
+            </div>
+            <div class="flex justify-between items-center text-sm">
+              <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Net Profit Per Unit:</span>
+              <span id="res-net-profit" class="font-bold text-slate-800 dark:text-slate-100">578.57 (Markup: 42.9%)</span>
+            </div>
+            <div class="pt-3 border-t border-slate-200 dark:border-slate-700">
+              <button onclick="pushRetailItemToInvoice()" class="w-full py-2 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition">
+                + Add Product at Calculated Price to Invoice
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================
+         MONETIZATION SECTION: RECOMMENDED ACCOUNTING TOOLS (AFFILIATE)
+         ============================================================ -->
+    <section id="affiliate-section" class="no-print mt-12 pt-8 border-t border-slate-200 dark:border-slate-800">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Monetization Showcase • Affiliate Cards</span>
+          <h2 class="text-lg font-bold text-slate-900 dark:text-white">Recommended Accounting & Payment Tools</h2>
+        </div>
+        <p class="text-xs text-slate-500 dark:text-slate-400">Replace these links with your Wise, Payoneer, Zoho Books, or Hosting affiliate URLs.</p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <!-- Affiliate Card 1 -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 flex flex-col justify-between shadow-sm hover:border-indigo-400 transition">
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <span class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300 text-xs font-bold">International Payments</span>
+              <span class="text-[11px] text-slate-400">Partner</span>
+            </div>
+            <h3 class="font-bold text-base text-slate-900 dark:text-white">Wise Business & Multi-Currency</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">
+              Receive USD, EUR, and GBP client payments with real exchange rates and withdraw directly to local bank accounts.
+            </p>
+          </div>
+          <a href="#wise-affiliate-link" onclick="showToast('Replace href with your Wise referral link to earn commissions!')" class="mt-4 inline-flex items-center justify-center w-full py-2.5 px-4 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-indigo-600 hover:text-white text-xs font-semibold transition">
+            Open Free Account &rarr;
+          </a>
+        </div>
+
+        <!-- Affiliate Card 2 -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 flex flex-col justify-between shadow-sm hover:border-indigo-400 transition">
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <span class="px-2.5 py-1 rounded-lg bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300 text-xs font-bold">Cloud Bookkeeping</span>
+              <span class="text-[11px] text-slate-400">Partner</span>
+            </div>
+            <h3 class="font-bold text-base text-slate-900 dark:text-white">Zoho Books & Inventory Suite</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">
+              Automate recurring invoices, track warehouse stock, and generate instant balance sheets for growing businesses.
+            </p>
+          </div>
+          <a href="#zoho-affiliate-link" onclick="showToast('Replace href with your Zoho Books / QuickBooks affiliate link!')" class="mt-4 inline-flex items-center justify-center w-full py-2.5 px-4 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-indigo-600 hover:text-white text-xs font-semibold transition">
+            Start Free Trial &rarr;
+          </a>
+        </div>
+
+        <!-- Affiliate Card 3 -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 flex flex-col justify-between shadow-sm hover:border-indigo-400 transition">
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <span class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 text-xs font-bold">Spreadsheet Templates</span>
+              <span class="text-[11px] text-slate-400">Your Own Product</span>
+            </div>
+            <h3 class="font-bold text-base text-slate-900 dark:text-white">All-in-One Excel Accounting Pack</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">
+              Link your own Gumroad or bKash store here to sell custom Excel/Google Sheets inventory and POS templates directly!
+            </p>
+          </div>
+          <a href="#your-digital-product" onclick="showToast('Link your own Gumroad or bKash payment page here for 100% profit!')" class="mt-4 inline-flex items-center justify-center w-full py-2.5 px-4 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-indigo-600 hover:text-white text-xs font-semibold transition">
+            Download Template Pack &rarr;
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- BOTTOM MONETIZATION SLOT: Footer Ad Banner -->
+    <div class="no-print mt-8">
+      <div class="w-full rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-100/70 dark:bg-slate-900/60 px-4 py-4 text-center">
+        <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300">Ad Space</span>
+        <p class="text-xs text-slate-600 dark:text-slate-300 mt-1">
+          <strong>Monetization Slot #2 (Responsive Bottom Banner):</strong> Paste your Google AdSense responsive display unit here.
+        </p>
+      </div>
+    </div>
+  </main>
+
+  <!-- Minimal Footer -->
+  <footer class="no-print border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-5 mt-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+      <p>&copy; 2026 QuickBill Pro. Built for Freelancers, Agencies & Small Businesses.</p>
+      <p>100% Client-Side Privacy — Your invoice data stays in your browser.</p>
+    </div>
+  </footer>
+
+  <!-- ============================================================
+       VANILLA JAVASCRIPT APPLICATION LOGIC
+       ============================================================ -->
+  <script>
+    // Application State
+    let state = {
+      accentColor: '#4f46e5',
+      items: [
+        { id: 1, desc: 'Monthly Bookkeeping & Ledger Reconciliation', qty: 1, price: 15000, tax: 0 },
+        { id: 2, desc: 'Custom Excel Inventory & Sales Dashboard', qty: 1, price: 8500, tax: 5 }
+      ]
+    };
+
+    const STORAGE_KEY = 'quickbill_pro_draft_v1';
+
+    // Initialize App on Load
+    window.addEventListener('DOMContentLoaded', () => {
+      initDates();
+      regenerateInvoiceNumber();
+      renderLineItemsEditor();
+      updateInvoice();
+      calculateFreelanceRate();
+      calculateRetailMargin();
+    });
+
+    // Set default Issue Date (today) and Due Date (+7 days)
+    function initDates() {
+      const today = new Date();
+      const nextWeek = new Date();
+      nextWeek.setDate(today.getDate() + 7);
+
+      document.getElementById('in-issue-date').value = today.toISOString().split('T')[0];
+      document.getElementById('in-due-date').value = nextWeek.toISOString().split('T')[0];
+    }
+
+    // Generate clean sequential/random invoice number
+    function regenerateInvoiceNumber() {
+      const year = new Date().getFullYear();
+      const rand = Math.floor(100 + Math.random() * 900);
+      document.getElementById('in-number').value = `INV-${year}-${rand}`;
+      updateInvoice();
+    }
+
+    // Switch between Invoice Generator and Rate/Margin Calculator
+    function switchView(view) {
+      const invView = document.getElementById('view-invoice');
+      const calcView = document.getElementById('view-calc');
+      const btnInv = document.getElementById('tab-btn-invoice');
+      const btnCalc = document.getElementById('tab-btn-calc');
+
+      if (view === 'invoice') {
+        invView.classList.remove('hidden');
+        calcView.classList.add('hidden');
+        btnInv.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-white dark:bg-slate-700 text-indigo-600 dark:text-white shadow-sm';
+        btnCalc.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white';
+      } else {
+        invView.classList.add('hidden');
+        calcView.classList.remove('hidden');
+        btnCalc.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-white dark:bg-slate-700 text-indigo-600 dark:text-white shadow-sm';
+        btnInv.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white';
+      }
+    }
+
+    // Light / Dark Theme Toggle
+    function toggleTheme() {
+      const htmlEl = document.documentElement;
+      htmlEl.classList.toggle('dark');
+    }
+
+    // Change Invoice Accent Color
+    function setAccent(hex) {
+      state.accentColor = hex;
+      document.getElementById('inv-accent-bar').style.backgroundColor = hex;
+      document.getElementById('prev-logo-wrapper').style.backgroundColor = hex;
+      document.getElementById('prev-number').style.color = hex;
+      document.getElementById('prev-grand-total').style.color = hex;
+    }
+
+    // Render Editable Line Items in the Left Panel
+    function renderLineItemsEditor() {
+      const container = document.getElementById('line-items-editor');
+      container.innerHTML = '';
+
+      state.items.forEach((item, idx) => {
+        const card = document.createElement('div');
+        card.className = 'p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/60 space-y-2.5';
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-bold uppercase text-slate-400">Item #${idx + 1}</span>
+            ${state.items.length > 1 ? `<button type="button" onclick="removeLineItem(${item.id})" class="text-xs font-semibold text-rose-500 hover:text-rose-700">Remove</button>` : ''}
+          </div>
+          <input type="text" value="${escapeHtml(item.desc)}" placeholder="Service or Product Description" oninput="updateItemField(${item.id}, 'desc', this.value)" class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="block text-[10px] font-medium text-slate-500 mb-0.5">Qty</label>
+              <input type="number" min="0" step="0.01" value="${item.qty}" oninput="updateItemField(${item.id}, 'qty', parseFloat(this.value) || 0)" class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-sm" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-medium text-slate-500 mb-0.5">Unit Price</label>
+              <input type="number" min="0" step="0.01" value="${item.price}" oninput="updateItemField(${item.id}, 'price', parseFloat(this.value) || 0)" class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-sm" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-medium text-slate-500 mb-0.5">Item Tax (%)</label>
+              <input type="number" min="0" step="0.1" value="${item.tax}" oninput="updateItemField(${item.id}, 'tax', parseFloat(this.value) || 0)" class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-sm" />
+            </div>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function addLineItem(customItem = null) {
+      const newId = Date.now() + Math.floor(Math.random() * 1000);
+      state.items.push(
+        customItem || { id: newId, desc: 'New Service / Product', qty: 1, price: 0, tax: 0 }
+      );
+      renderLineItemsEditor();
+      updateInvoice();
+    }
+
+    function removeLineItem(id) {
+      state.items = state.items.filter(item => item.id !== id);
+      renderLineItemsEditor();
+      updateInvoice();
+    }
+
+    function updateItemField(id, field, value) {
+      const item = state.items.find(i => i.id === id);
+      if (item) {
+        item[field] = value;
+        updateInvoice();
+      }
+    }
+
+    // Format Currency cleanly
+    function formatMoney(amount, symbol) {
+      return `${symbol}${Number(amount || 0).toLocaleString('en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      })}`;
+    }
+
+    // Core Real-Time Invoice Preview & Calculation Engine
+    function updateInvoice() {
+      const currencyRaw = document.getElementById('in-currency').value.split('|');
+      const currencyCode = currencyRaw[0];
+      const symbol = currencyRaw[1];
+
+      // Meta
+      const invNum = document.getElementById('in-number').value.trim() || 'INV-001';
+      const issueDate = document.getElementById('in-issue-date').value || '—';
+      const dueDate = document.getElementById('in-due-date').value || '—';
+      const status = document.getElementById('in-status').value;
+
+      document.getElementById('prev-number').textContent = `#${invNum}`;
+      document.getElementById('prev-issue-date').textContent = issueDate;
+      document.getElementById('prev-due-date').textContent = dueDate;
+      document.getElementById('prev-currency-code').textContent = `${currencyCode} (${symbol})`;
+
+      // Status Badge Styling
+      const badgeEl = document.getElementById('prev-status-badge');
+      badgeEl.textContent = status;
+      if (status === 'PAID') {
+        badgeEl.className = 'inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800';
+      } else if (status === 'UNPAID') {
+        badgeEl.className = 'inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-amber-100 text-amber-800';
+      } else if (status === 'PARTIAL') {
+        badgeEl.className = 'inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-sky-100 text-sky-800';
+      } else {
+        badgeEl.className = 'inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-slate-200 text-slate-700';
+      }
+
+      // Sender Details & Initials/Logo
+      const fromName = document.getElementById('from-name').value.trim() || 'Your Business Name';
+      const fromEmail = document.getElementById('from-email').value.trim();
+      const fromPhone = document.getElementById('from-phone').value.trim();
+      const fromAddress = document.getElementById('from-address').value.trim();
+      const fromLogo = document.getElementById('from-logo').value.trim();
+
+      document.getElementById('prev-from-name').textContent = fromName;
+      document.getElementById('prev-from-address').textContent = fromAddress || 'Your City, Country';
+      document.getElementById('prev-from-email').textContent = fromEmail;
+      document.getElementById('prev-from-phone').textContent = fromPhone;
+      document.getElementById('prev-from-phone-sep').style.display = (fromEmail && fromPhone) ? 'inline' : 'none';
+
+      // Initials generator
+      const initials = fromName
+        .split(' ')
+        .filter(Boolean)
+        .slice(0, 2)
+        .map(w => w[0].toUpperCase())
+        .join('') || 'QB';
+      document.getElementById('prev-initials').textContent = initials;
+
+      const logoImg = document.getElementById('prev-logo-img');
+      const initialsSpan = document.getElementById('prev-initials');
+      if (fromLogo) {
+        logoImg.src = fromLogo;
+        logoImg.classList.remove('hidden');
+        initialsSpan.classList.add('hidden');
+      } else {
+        logoImg.classList.add('hidden');
+        initialsSpan.classList.remove('hidden');
+      }
+
+      // Client Details
+      const toName = document.getElementById('to-name').value.trim() || 'Client Name';
+      const toEmail = document.getElementById('to-email').value.trim();
+      const toPhone = document.getElementById('to-phone').value.trim();
+      const toAddress = document.getElementById('to-address').value.trim();
+
+      document.getElementById('prev-to-name').textContent = toName;
+      document.getElementById('prev-to-address').textContent = toAddress || 'Client Address';
+      document.getElementById('prev-to-email').textContent = toEmail;
+      document.getElementById('prev-to-phone').textContent = toPhone;
+      document.getElementById('prev-to-phone-sep').style.display = (toEmail && toPhone) ? 'inline' : 'none';
+
+      // Line Items & Calculations
+      const tbody = document.getElementById('prev-items-body');
+      tbody.innerHTML = '';
+
+      let subtotal = 0;
+      let itemLevelTaxTotal = 0;
+
+      state.items.forEach(item => {
+        const lineBase = item.qty * item.price;
+        const lineTax = lineBase * (item.tax / 100);
+        subtotal += lineBase;
+        itemLevelTaxTotal += lineTax;
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="py-3 pr-3 font-medium text-slate-800">${escapeHtml(item.desc || 'Item')}</td>
+          <td class="py-3 px-2 text-right text-slate-600">${item.qty}</td>
+          <td class="py-3 px-2 text-right text-slate-600">${formatMoney(item.price, symbol)}</td>
+          <td class="py-3 px-2 text-right text-slate-500 text-xs">${item.tax > 0 ? item.tax + '%' : '—'}</td>
+          <td class="py-3 pl-2 text-right font-semibold text-slate-900">${formatMoney(lineBase, symbol)}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      // Discount Calculation
+      const discountVal = parseFloat(document.getElementById('discount-val').value) || 0;
+      const discountType = document.getElementById('discount-type').value;
+      let discountAmount = 0;
+
+      if (discountVal > 0) {
+        discountAmount = discountType === 'percent' ? subtotal * (discountVal / 100) : discountVal;
+        discountAmount = Math.min(discountAmount, subtotal);
+        document.getElementById('prev-discount-row').classList.remove('hidden');
+        document.getElementById('prev-discount').textContent = `-${formatMoney(discountAmount, symbol)}`;
+      } else {
+        document.getElementById('prev-discount-row').classList.add('hidden');
+      }
+
+      const discountedSubtotal = Math.max(0, subtotal - discountAmount);
+
+      // Global Tax + Item-level Tax
+      const globalTaxPct = parseFloat(document.getElementById('global-tax').value) || 0;
+      const globalTaxAmount = discountedSubtotal * (globalTaxPct / 100);
+      const totalTax = itemLevelTaxTotal + globalTaxAmount;
+
+      // Shipping / Extra
+      const shippingVal = parseFloat(document.getElementById('shipping-val').value) || 0;
+      if (shippingVal > 0) {
+        document.getElementById('prev-shipping-row').classList.remove('hidden');
+        document.getElementById('prev-shipping').textContent = formatMoney(shippingVal, symbol);
+      } else {
+        document.getElementById('prev-shipping-row').classList.add('hidden');
+      }
+
+      const grandTotal = discountedSubtotal + totalTax + shippingVal;
+
+      document.getElementById('prev-subtotal').textContent = formatMoney(subtotal, symbol);
+      document.getElementById('prev-tax').textContent = formatMoney(totalTax, symbol);
+      document.getElementById('prev-grand-total').textContent = formatMoney(grandTotal, symbol);
+
+      // Payment Notes
+      const notes = document.getElementById('payment-notes').value.trim();
+      document.getElementById('prev-payment-notes').textContent =
+        notes || 'Payment due within 7 days. Thank you for your business!';
+    }
+
+    // Save & Load Drafts via localStorage
+    function saveDraft() {
+      try {
+        const draft = {
+          currency: document.getElementById('in-currency').value,
+          number: document.getElementById('in-number').value,
+          issueDate: document.getElementById('in-issue-date').value,
+          dueDate: document.getElementById('in-due-date').value,
+          status: document.getElementById('in-status').value,
+          fromName: document.getElementById('from-name').value,
+          fromEmail: document.getElementById('from-email').value,
+          fromPhone: document.getElementById('from-phone').value,
+          fromAddress: document.getElementById('from-address').value,
+          fromLogo: document.getElementById('from-logo').value,
+          toName: document.getElementById('to-name').value,
+          toEmail: document.getElementById('to-email').value,
+          toPhone: document.getElementById('to-phone').value,
+          toAddress: document.getElementById('to-address').value,
+          globalTax: document.getElementById('global-tax').value,
+          discountVal: document.getElementById('discount-val').value,
+          discountType: document.getElementById('discount-type').value,
+          shippingVal: document.getElementById('shipping-val').value,
+          paymentNotes: document.getElementById('payment-notes').value,
+          accentColor: state.accentColor,
+          items: state.items
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(draft));
+        showToast('Invoice draft saved locally in browser!');
+      } catch (err) {
+        showToast('Could not save draft to browser storage.');
+      }
+    }
+
+    function loadDraft() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          showToast('No saved draft found yet.');
+          return;
+        }
+        const d = JSON.parse(raw);
+        document.getElementById('in-currency').value = d.currency || 'BDT|৳';
+        document.getElementById('in-number').value = d.number || '';
+        document.getElementById('in-issue-date').value = d.issueDate || '';
+        document.getElementById('in-due-date').value = d.dueDate || '';
+        document.getElementById('in-status').value = d.status || 'UNPAID';
+        document.getElementById('from-name').value = d.fromName || '';
+        document.getElementById('from-email').value = d.fromEmail || '';
+        document.getElementById('from-phone').value = d.fromPhone || '';
+        document.getElementById('from-address').value = d.fromAddress || '';
+        document.getElementById('from-logo').value = d.fromLogo || '';
+        document.getElementById('to-name').value = d.toName || '';
+        document.getElementById('to-email').value = d.toEmail || '';
+        document.getElementById('to-phone').value = d.toPhone || '';
+        document.getElementById('to-address').value = d.toAddress || '';
+        document.getElementById('global-tax').value = d.globalTax || 0;
+        document.getElementById('discount-val').value = d.discountVal || 0;
+        document.getElementById('discount-type').value = d.discountType || 'percent';
+        document.getElementById('shipping-val').value = d.shippingVal || 0;
+        document.getElementById('payment-notes').value = d.paymentNotes || '';
+
+        if (d.accentColor) setAccent(d.accentColor);
+        if (Array.isArray(d.items) && d.items.length) {
+          state.items = d.items;
+        }
+        renderLineItemsEditor();
+        updateInvoice();
+        showToast('Saved draft loaded!');
+      } catch (err) {
+        showToast('Error loading saved draft.');
+      }
+    }
+
+    function loadSampleData() {
+      document.getElementById('in-currency').value = 'BDT|৳';
+      document.getElementById('from-name').value = 'Apex Ledger & Data Solutions';
+      document.getElementById('from-email').value = 'billing@apexledger.example.com';
+      document.getElementById('from-phone').value = '+880 1711-000000';
+      document.getElementById('from-address').value = 'Banani, Dhaka 1213, Bangladesh';
+
+      document.getElementById('to-name').value = 'Urban Cart Lifestyle Ltd.';
+      document.getElementById('to-email').value = 'accounts@urbancart.example.com';
+      document.getElementById('to-phone').value = '+880 1819-000000';
+      document.getElementById('to-address').value = 'Dhanmondi, Dhaka 1209';
+
+      document.getElementById('global-tax').value = '5';
+      document.getElementById('discount-val').value = '1000';
+      document.getElementById('discount-type').value = 'flat';
+      document.getElementById('shipping-val').value = '0';
+      document.getElementById('payment-notes').value =
+        'bKash / Nagad Merchant: 01711-000000\nBank Transfer: Eastern Bank PLC • A/C: 1041070001234\nPlease mention Invoice # in payment reference.';
+
+      state.items = [
+        { id: 101, desc: 'Monthly ERP & Accounts Reconciliation (December)', qty: 1, price: 18000, tax: 0 },
+        { id: 102, desc: 'Automated Excel Stock & POS Profit Tracker Setup', qty: 1, price: 12000, tax: 0 },
+        { id: 103, desc: 'Data Cleanup & SKU Categorization (500 Entries)', qty: 5, price: 800, tax: 0 }
+      ];
+
+      renderLineItemsEditor();
+      updateInvoice();
+      showToast('Sample business invoice loaded!');
+    }
+
+    function resetInvoice() {
+      document.getElementById('from-name').value = '';
+      document.getElementById('from-email').value = '';
+      document.getElementById('from-phone').value = '';
+      document.getElementById('from-address').value = '';
+      document.getElementById('from-logo').value = '';
+      document.getElementById('to-name').value = '';
+      document.getElementById('to-email').value = '';
+      document.getElementById('to-phone').value = '';
+      document.getElementById('to-address').value = '';
+      document.getElementById('global-tax').value = '0';
+      document.getElementById('discount-val').value = '0';
+      document.getElementById('shipping-val').value = '0';
+      document.getElementById('payment-notes').value = '';
+      regenerateInvoiceNumber();
+      initDates();
+
+      state.items = [{ id: Date.now(), desc: '', qty: 1, price: 0, tax: 0 }];
+      renderLineItemsEditor();
+      updateInvoice();
+      showToast('Invoice cleared for a fresh start.');
+    }
+
+    // Copy plain-text invoice summary (Works in iFrames via execCommand fallback)
+    function copySummaryText() {
+      const invNum = document.getElementById('prev-number').textContent;
+      const toName = document.getElementById('prev-to-name').textContent;
+      const total = document.getElementById('prev-grand-total').textContent;
+      const due = document.getElementById('prev-due-date').textContent;
+      const text = `Invoice ${invNum} for ${toName}\nTotal Amount Due: ${total}\nDue Date: ${due}\nGenerated via QuickBill Pro`;
+
+      const tempInput = document.createElement('textarea');
+      tempInput.value = text;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      document.execCommand('copy');
+      document.body.removeChild(tempInput);
+      showToast('Invoice summary copied to clipboard!');
+    }
+
+    // ============================================================
+    // BUILT-IN CALCULATORS LOGIC
+    // ============================================================
+    let computedHourlyRate = 0;
+    let computedRetailSellPrice = 0;
+
+    function calculateFreelanceRate() {
+      const income = parseFloat(document.getElementById('calc-target-income').value) || 0;
+      const expenses = parseFloat(document.getElementById('calc-expenses').value) || 0;
+      const hoursPerWeek = parseFloat(document.getElementById('calc-hours-week').value) || 1;
+      const bufferPct = parseFloat(document.getElementById('calc-buffer').value) || 0;
+
+      const monthlyHours = hoursPerWeek * 4.33;
+      const grossNeeded = (income + expenses) * (1 + bufferPct / 100);
+      computedHourlyRate = Math.ceil(grossNeeded / monthlyHours);
+      const dayRate = computedHourlyRate * 8;
+
+      document.getElementById('res-hourly-rate').textContent = `${computedHourlyRate.toLocaleString()} / hr`;
+      document.getElementById('res-day-rate').textContent = `${dayRate.toLocaleString()} / day`;
+    }
+
+    function pushFreelanceRateToInvoice() {
+      const hrs = parseFloat(document.getElementById('calc-project-hours').value) || 1;
+      addLineItem({
+        id: Date.now(),
+        desc: `Freelance Consulting & Execution (${hrs} hrs @ ${computedHourlyRate}/hr)`,
+        qty: hrs,
+        price: computedHourlyRate,
+        tax: 0
+      });
+      switchView('invoice');
+      showToast('Freelance project quote added to your invoice!');
+    }
+
+    function calculateRetailMargin() {
+      const cost = parseFloat(document.getElementById('margin-cost').value) || 0;
+      const extra = parseFloat(document.getElementById('margin-extra').value) || 0;
+      const marginPct = Math.min(99, parseFloat(document.getElementById('margin-pct').value) || 0);
+
+      const totalUnitCost = cost + extra;
+      computedRetailSellPrice = Number((totalUnitCost / (1 - marginPct / 100)).toFixed(2));
+      const netProfit = Number((computedRetailSellPrice - totalUnitCost).toFixed(2));
+      const markupPct = totalUnitCost > 0 ? ((netProfit / totalUnitCost) * 100).toFixed(1) : 0;
+
+      document.getElementById('res-sell-price').textContent = computedRetailSellPrice.toLocaleString('en-US', { minimumFractionDigits: 2 });
+      document.getElementById('res-net-profit').textContent = `${netProfit.toLocaleString('en-US', { minimumFractionDigits: 2 })} (Markup: ${markupPct}%)`;
+    }
+
+    function pushRetailItemToInvoice() {
+      const name = document.getElementById('margin-item-name').value.trim() || 'Retail Product';
+      addLineItem({
+        id: Date.now(),
+        desc: name,
+        qty: 1,
+        price: computedRetailSellPrice,
+        tax: 0
+      });
+      switchView('invoice');
+      showToast('Product added to invoice at target profit margin!');
+    }
+
+    // Utility: Escape HTML to prevent XSS in dynamic inputs
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // Custom Non-Blocking Toast Notification
+    function showToast(message) {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = 'pointer-events-auto bg-slate-900 dark:bg-slate-800 text-white text-xs font-semibold px-4 py-3 rounded-xl shadow-lg border border-slate-700 flex items-center gap-2 transition-all duration-300';
+      toast.innerHTML = `<span class="w-2 h-2 rounded-full bg-indigo-400"></span><span>${escapeHtml(message)}</span>`;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3000);
+    }
+  </script>
+</body>
+</html>
